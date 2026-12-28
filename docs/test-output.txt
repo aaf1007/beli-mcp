@@ -1,0 +1,91 @@
+$ docker compose run --rm --build api-tests
+============================= test session starts ==============================
+platform linux -- Python 3.14.11, pytest-9.2.0, pluggy-1.7.0
+rootdir: /app
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.16.0
+collected 151 items
+
+tests/test_access.py ..................................................  [ 33%]
+tests/test_importer.py ...........                                       [ 40%]
+tests/test_public_feed.py ....                                           [ 43%]
+tests/test_queries.py ................................                   [ 64%]
+tests/test_snapshot.py ................................................. [ 96%]
+.....                                                                    [100%]
+
+============================= 151 passed in 1.62s ==============================
+
+$ npm test --prefix apps/mcp
+
+> restaurant-mcp@0.1.0 test
+> tsc && node --test "test/**/*.test.ts"
+
+▶ Discover tools
+  ✔ exactly four read-only tools over the initialize handshake (104.684708ms)
+  ✔ exactly four read-only tools over the 2026-07-28 protocol (201.9205ms)
+✔ Discover tools (413.642875ms)
+✔ Recent Burnaby visit (43.183083ms)
+✔ Highest personal scores (8.2835ms)
+✔ Saved in Burnaby (14.223125ms)
+✔ Private detail (13.188041ms)
+✔ Public preview (1164.817541ms)
+✔ Import integrity (1329.638667ms)
+▶ End-to-end parity
+  ✔ list_visits {"city":"burnaby","from_date":"2026-12-05"} matches REST (12.9995ms)
+  ✔ list_visits {"restaurant_id":"r1","limit":1} matches REST (8.695542ms)
+  ✔ list_top_restaurants {"cuisine":"ramen"} matches REST (7.788375ms)
+  ✔ list_saved_restaurants {"unvisited_only":false} matches REST (6.996041ms)
+  ✔ get_restaurant {"restaurant_id":"r1","include_notes":true} matches REST (7.97225ms)
+  ✔ a changed score reaches both without a rebuild (1438.72225ms)
+✔ End-to-end parity (1483.656917ms)
+▶ Failure isolation
+  ✔ an invalid limit names the field (3.760667ms)
+  ✔ a missing token is rejected without revealing records (231.210334ms)
+  ✔ an unknown ID is not found (10.195667ms)
+  ✔ a city with no matches is a successful empty list (6.81625ms)
+  ✔ a stopped API is a recoverable error (3766.619875ms)
+✔ Failure isolation (4019.065666ms)
+✔ Logs hold no notes, tokens or response bodies (108.063583ms)
+✔ Personal records replace the demo by configuration alone (10726.657375ms)
+✔ a call becomes one authorized GET on a fixed route (155.862708ms)
+▶ text equivalent
+  ✔ a page labels demo data, lists each record and points to the next page (3.202458ms)
+  ✔ a score of zero is a score, and only null is unrated (2.957166ms)
+  ✔ a note is quoted on one line and marked as untrusted (3.965375ms)
+✔ text equivalent (10.625292ms)
+▶ bad input is refused before the API is called
+  ✔ list_visits {"limit":0} (2.345ms)
+  ✔ list_visits {"limit":1.5} (0.84875ms)
+  ✔ list_visits {"limit":"1"} (0.831709ms)
+  ✔ list_visits {"offset":-1} (0.585041ms)
+  ✔ list_visits {"from_date":"2026-02-30"} (0.84425ms)
+  ✔ list_visits {"to_date":"18/12/2026"} (0.614459ms)
+  ✔ list_visits {"city":" "} (0.521584ms)
+  ✔ list_visits {"citty":"Burnaby"} (0.674541ms)
+  ✔ list_top_restaurants {"from_date":"2026-12-18"} (0.516333ms)
+  ✔ list_saved_restaurants {"unvisited_only":"no"} (0.406916ms)
+  ✔ get_restaurant {} (0.448584ms)
+  ✔ get_restaurant {"restaurant_id":".."} (0.313958ms)
+  ✔ get_restaurant {"restaurant_id":"top"} (0.32975ms)
+  ✔ get_restaurant {"restaurant_id":"r1","limit":1} (0.314208ms)
+✔ bad input is refused before the API is called (10.321125ms)
+▶ an API failure is an error, never an empty result
+  ✔ server error (2.6465ms)
+  ✔ database down (1.411917ms)
+  ✔ nothing imported (1.142291ms)
+  ✔ rejected token (0.727ms)
+  ✔ input only the API can judge (1.035958ms)
+  ✔ not JSON (0.965958ms)
+  ✔ wrong shape (0.877791ms)
+  ✔ redirect (0.828708ms)
+✔ an API failure is an error, never an empty result (9.872209ms)
+✔ a request ends after five seconds, even when the body has started (5007.809834ms)
+ℹ tests 48
+ℹ suites 6
+ℹ pass 48
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25628.4145
