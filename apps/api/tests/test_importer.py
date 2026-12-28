@@ -10,6 +10,7 @@ from conftest import ApiFor, LoadSnapshot, bookmark, restaurant, visit
 from sqlalchemy import Engine, text
 
 from restaurant_api.importer import main
+from restaurant_api.settings import DatasetName
 
 type RunImport = Callable[..., int]
 
@@ -114,16 +115,45 @@ def test_replace_removes_omitted_records(run_import: RunImport, api_for: ApiFor)
 
 
 def test_datasets_stay_apart(run_import: RunImport, api_for: ApiFor) -> None:
-    run_import({**BEFORE, "restaurants": [restaurant("r1", name="Demo place"), restaurant("r2")]}, dataset="demo")
-    demo = api_for("demo").get("/v1/visits").json()
+    """Both datasets use the ID r1 and disagree about everything else, so any mixing shows."""
+
+    def describe(dataset: DatasetName) -> dict[str, object]:
+        api = api_for(dataset)
+        detail = api.get("/v1/restaurants/r1").json()["restaurant"]
+        lists = {
+            "visited": "/v1/visits",
+            "scored": "/v1/restaurants/top",
+            "saved": "/v1/bookmarks?unvisited_only=false",
+            "to_try": "/v1/bookmarks",
+        }
+        return {
+            **{name: [item["name"] for item in api.get(path).json()["items"]] for name, path in lists.items()},
+            "detail": (detail["name"], detail["visit_count"], detail["bookmarked"]),
+        }
+
+    demo_place = restaurant("r1", name="Demo place", personal_score=9)
+    run_import(
+        {"restaurants": [demo_place], "visits": [visit("v1", "r1", "2026-12-04")], "bookmarks": []}, dataset="demo"
+    )
     assert api_for("personal").get("/v1/visits").status_code == 409
 
-    run_import({"restaurants": [restaurant("r1", name="My place")], "visits": [], "bookmarks": []}, "--replace")
+    my_place = restaurant("r1", name="My place", personal_score=4)
+    run_import({"restaurants": [my_place], "visits": [], "bookmarks": [bookmark("r1", "2026-12-01")]}, "--replace")
 
-    assert api_for("demo").get("/v1/visits").json() == demo
-    assert api_for("personal").get("/v1/visits").json()["items"] == []
-    assert api_for("personal").get("/v1/restaurants/r1").json()["restaurant"]["name"] == "My place"
-    assert api_for("personal").get("/v1/restaurants/r2").status_code == 404
+    assert describe("demo") == {
+        "visited": ["Demo place"],
+        "scored": ["Demo place"],
+        "saved": [],
+        "to_try": [],
+        "detail": ("Demo place", 1, False),
+    }
+    assert describe("personal") == {
+        "visited": [],
+        "scored": ["My place"],
+        "saved": ["My place"],
+        "to_try": ["My place"],
+        "detail": ("My place", 0, True),
+    }
 
 
 def test_leaving_out_the_public_flag_makes_a_visit_private(run_import: RunImport, api_for: ApiFor) -> None:

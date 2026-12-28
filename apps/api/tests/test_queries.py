@@ -5,6 +5,9 @@ from alembic import command
 from alembic.config import Config
 from conftest import LoadSnapshot, bookmark, restaurant, visit
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm import Session
 
 
 def get_ids(api: TestClient, path: str, field: str) -> list[str]:
@@ -57,6 +60,7 @@ def test_pages_cover_every_visit_once(api: TestClient, limit: int) -> None:
     seen, offset = [], 0
     while offset is not None:
         page = api.get("/v1/visits", params={"limit": limit, "offset": offset}).json()
+        assert page["items"], "next_offset pointed past the last visit"
         seen += [item["visit_id"] for item in page["items"]]
         offset = page["next_offset"]
     assert seen == ["v4", "v3", "v10", "v2"]
@@ -176,6 +180,11 @@ def test_unknown_restaurant_is_not_found(api: TestClient, load: LoadSnapshot) ->
     response = api.get("/v1/restaurants/r9")
     assert response.status_code == 404
     assert "r9" in response.json()["detail"]
+
+
+def test_requests_cannot_write(api: TestClient) -> None:
+    with Session(api.app.state.engine) as session, pytest.raises(DBAPIError, match="read-only transaction"):
+        session.execute(text("DELETE FROM datasets"))
 
 
 def test_models_match_the_migrations(engine: object) -> None:
