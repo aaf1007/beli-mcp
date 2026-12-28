@@ -1,11 +1,17 @@
 name: beli-mcp
 
+x-database-connection: &database-connection
+  PGHOST: db
+  PGUSER: restaurants
+  PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  PGDATABASE: restaurants
+
 services:
   db:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: restaurants
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: restaurants
     volumes:
       - database:/var/lib/postgresql/data
@@ -18,10 +24,7 @@ services:
   api:
     build: ../apps/api
     environment:
-      PGHOST: db
-      PGUSER: restaurants
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      PGDATABASE: restaurants
+      <<: *database-connection
       API_TOKEN: ${API_TOKEN:?set API_TOKEN in .env}
       DATASET: ${DATASET:?set DATASET to demo or personal in .env}
     ports:
@@ -33,6 +36,18 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json')"]
       interval: 2s
       retries: 30
+
+  # Started only by name: docker compose run --rm --build api-tests
+  api-tests:
+    profiles: [test]
+    build:
+      context: ../apps/api
+      target: test
+    environment:
+      <<: *database-connection
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   database:

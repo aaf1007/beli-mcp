@@ -6,8 +6,6 @@ import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
-import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 export interface CommandResult {
   status: number | null;
@@ -16,12 +14,14 @@ export interface CommandResult {
 }
 
 const composeFile = pathFromHere("../../../infra/compose.yaml");
-const serverEntry = pathFromHere("../src/index.ts");
-const apiPort = await findFreePort();
-const apiToken = randomSecret();
 const databasePassword = randomSecret();
 
+/** What an MCP client puts in the server's environment to reach this stack. */
+export const connection = { API_PORT: String(await findFreePort()), API_TOKEN: randomSecret() };
+
 export const demoSnapshot: string = readFileSync(pathFromHere("../../../data/demo.json"), "utf8");
+
+const authorization: Record<string, string> = { Authorization: `Bearer ${connection.API_TOKEN}` };
 
 export function compose(args: string[], input = ""): CommandResult {
   return spawnSync("docker", ["compose", "-p", "beli-mcp-test", "-f", composeFile, ...args], {
@@ -29,8 +29,7 @@ export function compose(args: string[], input = ""): CommandResult {
     input,
     env: {
       ...process.env,
-      API_PORT: String(apiPort),
-      API_TOKEN: apiToken,
+      ...connection,
       POSTGRES_PASSWORD: databasePassword,
       DATASET: "demo",
     },
@@ -43,7 +42,7 @@ export function startStack(): void {
 }
 
 export function removeStack(): void {
-  expectSuccess(compose(["down", "--volumes", "--remove-orphans"]));
+  expectSuccess(compose(["down", "--volumes", "--remove-orphans", "--timeout", "0"]));
 }
 
 export function importSnapshot(snapshot: string, ...flags: string[]): CommandResult {
@@ -55,23 +54,9 @@ export function expectSuccess(result: CommandResult): CommandResult {
   return result;
 }
 
-export async function getJson(path: string, token: string = apiToken): Promise<{ status: number; body: any }> {
-  const response = await fetch(`http://127.0.0.1:${apiPort}${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export async function getJson(path: string, headers = authorization): Promise<{ status: number; body: any }> {
+  const response = await fetch(`http://127.0.0.1:${connection.API_PORT}${path}`, { headers });
   return { status: response.status, body: await response.json() };
-}
-
-export async function connectClient(env: Record<string, string> = {}): Promise<Client> {
-  const client = new Client({ name: "acceptance-tests", version: "1.0.0" });
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: [serverEntry],
-      env: { API_PORT: String(apiPort), API_TOKEN: apiToken, ...env },
-    }),
-  );
-  return client;
 }
 
 function pathFromHere(relativePath: string): string {
