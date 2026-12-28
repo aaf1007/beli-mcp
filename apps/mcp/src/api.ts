@@ -1,7 +1,7 @@
 /** Calls the restaurant API on this machine. The host is fixed, so the token never leaves loopback. */
 import * as z from "zod";
 
-const API_URL = `http://127.0.0.1:${process.env.API_PORT ?? "8000"}`;
+const API_URL = `http://127.0.0.1:${Number(process.env.API_PORT || 8000)}`;
 const TIMEOUT_SECONDS = 5;
 
 const errorBody = z.object({

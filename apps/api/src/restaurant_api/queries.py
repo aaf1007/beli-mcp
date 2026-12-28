@@ -12,6 +12,8 @@ from restaurant_api.schemas import (
     BookmarkParams,
     Page,
     PageParams,
+    PublicFeed,
+    PublicVisit,
     RestaurantDetail,
     RestaurantResponse,
     RestaurantSummary,
@@ -21,6 +23,7 @@ from restaurant_api.schemas import (
 )
 from restaurant_api.settings import DatasetName
 
+PUBLIC_FEED_SIZE = 10
 RESTAURANT_SUMMARY = (
     Restaurant.id.label("restaurant_id"),
     Restaurant.name,
@@ -89,9 +92,7 @@ def get_restaurant(
             *RESTAURANT_SUMMARY,
             func.count(Visit.id).label("visit_count"),
             func.max(Visit.visited_on).label("last_visited_on"),
-            exists()
-            .where(Bookmark.dataset == dataset, Bookmark.restaurant_id == Restaurant.id)
-            .label("bookmarked"),
+            exists().where(Bookmark.dataset == dataset, Bookmark.restaurant_id == Restaurant.id).label("bookmarked"),
         )
         .outerjoin(Visit)
         .where(Restaurant.dataset == dataset, Restaurant.id == restaurant_id)
@@ -104,6 +105,17 @@ def get_restaurant(
     if row is None:
         raise RestaurantNotFound(restaurant_id)
     return RestaurantResponse(**envelope, restaurant=RestaurantDetail(**row))
+
+
+def list_public_visits(session: Session, dataset: DatasetName) -> PublicFeed:
+    rows = session.execute(
+        select(Restaurant.name, Restaurant.city, Visit.visited_on, Restaurant.personal_score)
+        .join(Visit)
+        .where(Visit.dataset == dataset, Visit.is_public)
+        .order_by(Visit.visited_on.desc(), Visit.id)
+        .limit(PUBLIC_FEED_SIZE)
+    ).mappings()
+    return PublicFeed(items=[PublicVisit(**row) for row in rows])
 
 
 def match_restaurant(city: str | None, cuisine: str | None = None) -> Iterator[ColumnElement[bool]]:

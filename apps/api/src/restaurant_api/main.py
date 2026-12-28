@@ -17,6 +17,7 @@ from restaurant_api.schemas import (
     BookmarkItem,
     BookmarkParams,
     Page,
+    PublicFeed,
     RestaurantParams,
     RestaurantResponse,
     RestaurantSummary,
@@ -103,12 +104,22 @@ def get_restaurant(
     return queries.get_restaurant(session, dataset, restaurant_id, include_notes=params.include_notes)
 
 
+public = APIRouter(prefix="/v1/public")
+
+
+@public.get("/feed")
+def get_public_feed(session: ReadSession, dataset: ActiveDataset) -> PublicFeed:
+    """Preview the ten newest visits the owner marked public. No token is needed."""
+    return queries.list_public_visits(session, dataset)
+
+
 def create_app(settings: Settings, engine: Engine) -> FastAPI:
     app = FastAPI(title="Restaurant API", version="0.1.0")
     app.state.settings = settings
     # One read-only snapshot per request: requests cannot write, and an import cannot land halfway through one.
     app.state.engine = engine.execution_options(isolation_level="REPEATABLE READ", postgresql_readonly=True)
     app.include_router(private)
+    app.include_router(public)
 
     @app.exception_handler(queries.RestaurantNotFound)
     def report_not_found(_request: Request, error: queries.RestaurantNotFound) -> JSONResponse:
@@ -120,9 +131,7 @@ def create_app(settings: Settings, engine: Engine) -> FastAPI:
 
     @app.exception_handler(OperationalError)
     def report_database_unavailable(_request: Request, _error: OperationalError) -> JSONResponse:
-        return JSONResponse(
-            {"detail": "The restaurant database is unavailable"}, status.HTTP_503_SERVICE_UNAVAILABLE
-        )
+        return JSONResponse({"detail": "The restaurant database is unavailable"}, status.HTTP_503_SERVICE_UNAVAILABLE)
 
     return app
 

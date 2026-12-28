@@ -88,3 +88,16 @@ class Page[Item](PrivateResponse):
 
 class RestaurantResponse(PrivateResponse):
     restaurant: RestaurantDetail
+
+
+class PublicVisit(BaseModel):
+    """Everything the public may see about a visit. Adding a field here publishes it."""
+
+    name: str
+    city: str
+    visited_on: date
+    personal_score: float | None
+
+
+class PublicFeed(BaseModel):
+    items: list[PublicVisit]

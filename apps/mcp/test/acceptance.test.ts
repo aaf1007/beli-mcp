@@ -3,7 +3,17 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { Client, ClientOptions } from "@modelcontextprotocol/client";
 import { callTool, callToolExpectingError, connectClient } from "./client.ts";
-import { compose, connection, demoSnapshot, expectSuccess, getJson, importSnapshot, removeStack, startStack } from "./stack.ts";
+import {
+  compose,
+  connection,
+  demoSnapshot,
+  expectSuccess,
+  getJson,
+  importSnapshot,
+  removeStack,
+  startApi,
+  startStack,
+} from "./stack.ts";
 
 const TOOL_NAMES = ["get_restaurant", "list_saved_restaurants", "list_top_restaurants", "list_visits"];
 
@@ -11,7 +21,7 @@ let client: Client;
 
 before(async () => {
   startStack();
-  expectSuccess(importSnapshot(demoSnapshot, "--dataset", "demo"));
+  expectSuccess(importSnapshot(demoSnapshot));
   client = await connectClient(connection);
 });
 
@@ -81,6 +91,47 @@ test("Private detail", async () => {
   assert.match(withNote.text, /miso/);
 });
 
+test("Public preview", async () => {
+  const readFeed = () => getJson("/v1/public/feed", {});
+  const setPublic = (isPublic: boolean) => {
+    const snapshot = JSON.parse(demoSnapshot);
+    snapshot.visits.find((visit: any) => visit.id === "v3").is_public = isPublic;
+    expectSuccess(importSnapshot(JSON.stringify(snapshot)));
+  };
+
+  const initial = await readFeed();
+  setPublic(true);
+  const published = await readFeed();
+  setPublic(false);
+  const revoked = await readFeed();
+
+  assert.deepEqual(initial, { status: 200, body: { items: [] } });
+  assert.deepEqual(published.body, {
+    items: [{ name: "Juniper Bowl", city: "Burnaby", visited_on: "2026-12-18", personal_score: 8.6 }],
+  });
+  assert.deepEqual(revoked, initial);
+});
+
+test("Import integrity", async () => {
+  const readRecords = async () => [
+    (await getJson("/v1/visits")).body.items,
+    (await getJson("/v1/restaurants/top")).body.items,
+    (await getJson("/v1/bookmarks?unvisited_only=false")).body.items,
+  ];
+
+  const original = await readRecords();
+  expectSuccess(importSnapshot(demoSnapshot));
+  const repeated = await readRecords();
+  const broken = importSnapshot(demoSnapshot.replace('"restaurant_id": "r3"', '"restaurant_id": "r404"'));
+  const afterBroken = await readRecords();
+
+  assert.deepEqual(original.map((items) => items.length), [3, 2, 2]);
+  assert.deepEqual(repeated, original);
+  assert.equal(broken.status, 1);
+  assert.match(broken.stderr, /visits\[1\]\.restaurant_id/);
+  assert.deepEqual(afterBroken, original);
+});
+
 describe("End-to-end parity", () => {
   const calls: [tool: string, args: Record<string, unknown>, path: string][] = [
     ["list_visits", { city: "burnaby", from_date: "2026-12-05" }, "/v1/visits?city=burnaby&from_date=2026-12-05"],
@@ -97,10 +148,10 @@ describe("End-to-end parity", () => {
   }
 
   test("a changed score reaches both without a rebuild", async () => {
-    expectSuccess(importSnapshot(demoSnapshot.replace("8.6", "9.9"), "--dataset", "demo"));
+    expectSuccess(importSnapshot(demoSnapshot.replace("8.6", "9.9")));
     const { data } = await callTool(client, "list_top_restaurants");
     const rest = await getJson("/v1/restaurants/top");
-    expectSuccess(importSnapshot(demoSnapshot, "--dataset", "demo"));
+    expectSuccess(importSnapshot(demoSnapshot));
 
     assert.deepEqual(listIds(data), ["r1", "r3"]);
     assert.equal(data.items[0].personal_score, 9.9);
@@ -139,12 +190,37 @@ describe("Failure isolation", () => {
     expectSuccess(compose(["stop", "--timeout", "0", "api"]));
     const message = await callToolExpectingError(client, "list_visits");
     const { tools } = await client.listTools();
-    expectSuccess(compose(["up", "--detach", "--wait", "api"]));
+    startApi("demo");
 
     assert.match(message, /not reachable.*not an empty result/s);
     assert.equal(tools.length, 4);
     assert.equal((await callTool(client, "list_visits")).data.items.length, 3);
   });
+});
+
+test("Logs hold no notes, tokens or response bodies", () => {
+  const { stdout } = expectSuccess(compose(["logs", "--no-color"]));
+  assert.match(stdout, /GET \/v1\/restaurants\/r1/);
+  for (const secret of ["miso", connection.API_TOKEN, "Juniper"]) {
+    assert.equal(stdout.includes(secret), false);
+  }
+});
+
+test("Personal records replace the demo by configuration alone", async () => {
+  startApi("personal");
+  const beforeImport = await callToolExpectingError(client, "list_visits");
+  const feed = await getJson("/v1/public/feed", {});
+  expectSuccess(importSnapshot(demoSnapshot.replace("Juniper Bowl", "My Noodle Place"), "personal"));
+  const personal = await callTool(client, "list_visits", { city: "Burnaby", limit: 1 });
+  startApi("demo");
+  const demo = await callTool(client, "list_visits", { city: "Burnaby", limit: 1 });
+
+  assert.match(beforeImport, /Nothing has been imported into the personal dataset yet/);
+  assert.deepEqual(feed.body, { items: [] });
+  assert.deepEqual([personal.data.dataset, personal.data.items[0].name], ["personal", "My Noodle Place"]);
+  assert.doesNotMatch(personal.text, /demo/i);
+  assert.deepEqual([demo.data.dataset, demo.data.items[0].name], ["demo", "Juniper Bowl"]);
+  assert.match(demo.text, /^DEMO DATA/);
 });
 
 function listIds(page: { items: { restaurant_id: string }[] }): string[] {

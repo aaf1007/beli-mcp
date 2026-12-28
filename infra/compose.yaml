@@ -9,6 +9,8 @@ x-database-connection: &database-connection
 services:
   db:
     image: postgres:17-alpine
+    # By default PostgreSQL logs every column of a row it rejects, which would include notes.
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_USER: restaurants
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -18,8 +20,9 @@ services:
     healthcheck:
       # First-time setup runs a temporary server on the socket only, so check over TCP.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "restaurants"]
-      interval: 2s
-      retries: 30
+      start_period: 1m
+      start_interval: 500ms
+      interval: 30s
 
   api:
     build: ../apps/api
@@ -33,9 +36,10 @@ services:
       db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json')"]
-      interval: 2s
-      retries: 30
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/public/feed')"]
+      start_period: 1m
+      start_interval: 500ms
+      interval: 30s
 
   # Started only by name: docker compose run --rm --build api-tests
   api-tests:
@@ -45,6 +49,9 @@ services:
       target: test
     environment:
       <<: *database-connection
+    volumes:
+      - ../data/demo.json:/data/demo.json:ro
+      - ../data/snapshot.schema.json:/data/snapshot.schema.json:ro
     depends_on:
       db:
         condition: service_healthy

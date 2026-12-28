@@ -23,7 +23,7 @@ export const demoSnapshot: string = readFileSync(pathFromHere("../../../data/dem
 
 const authorization: Record<string, string> = { Authorization: `Bearer ${connection.API_TOKEN}` };
 
-export function compose(args: string[], input = ""): CommandResult {
+export function compose(args: string[], { input = "", dataset = "demo" } = {}): CommandResult {
   return spawnSync("docker", ["compose", "-p", "beli-mcp-test", "-f", composeFile, ...args], {
     encoding: "utf8",
     input,
@@ -31,22 +31,27 @@ export function compose(args: string[], input = ""): CommandResult {
       ...process.env,
       ...connection,
       POSTGRES_PASSWORD: databasePassword,
-      DATASET: "demo",
+      DATASET: dataset,
     },
   });
 }
 
 export function startStack(): void {
   removeStack();
-  expectSuccess(compose(["up", "--build", "--detach", "--wait"]));
+  expectSuccess(compose(["build", "api"]));
+  startApi("demo");
+}
+
+export function startApi(dataset: "demo" | "personal"): void {
+  expectSuccess(compose(["up", "--detach", "--wait", "api"], { dataset }));
 }
 
 export function removeStack(): void {
   expectSuccess(compose(["down", "--volumes", "--remove-orphans", "--timeout", "0"]));
 }
 
-export function importSnapshot(snapshot: string, ...flags: string[]): CommandResult {
-  return compose(["exec", "-T", "api", "import-snapshot", ...flags, "-"], snapshot);
+export function importSnapshot(snapshot: string, dataset = "demo"): CommandResult {
+  return compose(["exec", "-T", "api", "import-snapshot", "--dataset", dataset, "-"], { input: snapshot });
 }
 
 export function expectSuccess(result: CommandResult): CommandResult {

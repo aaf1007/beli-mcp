@@ -68,9 +68,7 @@ class Visit(Base):
 
 class Bookmark(Base):
     __tablename__ = "bookmarks"
-    __table_args__ = (
-        ForeignKeyConstraint(["dataset", "restaurant_id"], ["restaurants.dataset", "restaurants.id"]),
-    )
+    __table_args__ = (ForeignKeyConstraint(["dataset", "restaurant_id"], ["restaurants.dataset", "restaurants.id"]),)
 
     dataset: Mapped[str] = mapped_column(primary_key=True)
     restaurant_id: Mapped[str] = mapped_column(RecordIdText, primary_key=True)

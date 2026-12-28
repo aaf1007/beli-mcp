@@ -1,0 +1,185 @@
+{
+  "$defs": {
+    "SnapshotBookmark": {
+      "additionalProperties": false,
+      "properties": {
+        "restaurant_id": {
+          "description": "The id of a restaurant in this file, used by one bookmark at most.",
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Restaurant Id",
+          "type": "string"
+        },
+        "saved_on": {
+          "description": "Local calendar day, YYYY-MM-DD.",
+          "format": "date",
+          "title": "Saved On",
+          "type": "string"
+        }
+      },
+      "required": [
+        "restaurant_id",
+        "saved_on"
+      ],
+      "title": "SnapshotBookmark",
+      "type": "object"
+    },
+    "SnapshotRestaurant": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Stable and unique among restaurants. \"top\" is reserved.",
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "city": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+          "title": "City",
+          "type": "string"
+        },
+        "cuisines": {
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+            "type": "string"
+          },
+          "title": "Cuisines",
+          "type": "array"
+        },
+        "personal_score": {
+          "anyOf": [
+            {
+              "maximum": 10,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The owner's current score. Leave it null when unknown.",
+          "title": "Personal Score"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "pattern": "^[^\\x00]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "city",
+        "cuisines"
+      ],
+      "title": "SnapshotRestaurant",
+      "type": "object"
+    },
+    "SnapshotVisit": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Stable and unique among visits.",
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "restaurant_id": {
+          "description": "The id of a restaurant in this file.",
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Restaurant Id",
+          "type": "string"
+        },
+        "visited_on": {
+          "description": "Local calendar day, YYYY-MM-DD.",
+          "format": "date",
+          "title": "Visited On",
+          "type": "string"
+        },
+        "is_public": {
+          "default": false,
+          "description": "Show this visit in the public feed. Private when left out.",
+          "title": "Is Public",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "restaurant_id",
+        "visited_on"
+      ],
+      "title": "SnapshotVisit",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A complete restaurant history. Unique IDs and restaurant references are checked on import.",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "source": {
+      "description": "Where the records came from, such as \"manual\".",
+      "maxLength": 200,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+      "title": "Source",
+      "type": "string"
+    },
+    "restaurants": {
+      "items": {
+        "$ref": "#/$defs/SnapshotRestaurant"
+      },
+      "title": "Restaurants",
+      "type": "array"
+    },
+    "visits": {
+      "items": {
+        "$ref": "#/$defs/SnapshotVisit"
+      },
+      "title": "Visits",
+      "type": "array"
+    },
+    "bookmarks": {
+      "items": {
+        "$ref": "#/$defs/SnapshotBookmark"
+      },
+      "title": "Bookmarks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "source",
+    "restaurants",
+    "visits",
+    "bookmarks"
+  ],
+  "title": "Snapshot",
+  "type": "object"
+}
