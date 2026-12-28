@@ -23,20 +23,19 @@ export async function getFromApi<Schema extends z.ZodType>(
   query: Query,
   schema: Schema,
 ): Promise<z.infer<Schema>> {
-  const { status, body } = await request(path, query);
+  const { status, text } = await request(path, query);
+  const body = parseJson(text);
   if (status !== 200) {
     throw new ApiError(describeRefusal(status, body));
   }
   const payload = schema.safeParse(body);
   if (!payload.success) {
-    throw new ApiError(UNEXPECTED_RESPONSE);
+    throw new ApiError(`The service at ${API_URL} sent an unexpected response. Check that the restaurant API uses this port.`);
   }
   return payload.data;
 }
 
-const UNEXPECTED_RESPONSE = `The service at ${API_URL} sent an unexpected response. Check that the restaurant API uses this port.`;
-
-async function request(path: string, query: Query): Promise<{ status: number; body: unknown }> {
+async function request(path: string, query: Query): Promise<{ status: number; text: string }> {
   const url = new URL(path, API_URL);
   for (const [name, value] of Object.entries(query)) {
     if (value !== undefined) {
@@ -50,16 +49,22 @@ async function request(path: string, query: Query): Promise<{ status: number; bo
       // The signal also covers reading the body.
       signal: AbortSignal.timeout(TIMEOUT_SECONDS * 1000),
     });
-    return { status: response.status, body: await response.json() };
+    return { status: response.status, text: await response.text() };
   } catch (error) {
     throw new ApiError(describeInterruption(error));
   }
 }
 
-function describeInterruption(error: unknown): string {
-  if (error instanceof SyntaxError) {
-    return UNEXPECTED_RESPONSE;
+/** Returns undefined for text that is not JSON, which no response schema accepts. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
   }
+}
+
+function describeInterruption(error: unknown): string {
   if (error instanceof DOMException && error.name === "TimeoutError") {
     return `The restaurant API did not answer within ${TIMEOUT_SECONDS} seconds. Try again.`;
   }
@@ -71,7 +76,7 @@ function describeRefusal(status: number, body: unknown): string {
     return "The restaurant API rejected the access token. Set API_TOKEN for this MCP server to the API's token.";
   }
   const refusal = errorBody.safeParse(body);
-  if (status >= 500 || !refusal.success) {
+  if (!refusal.success) {
     return `The restaurant API failed with HTTP ${status}. Try again in a moment.`;
   }
   const { detail } = refusal.data;

@@ -132,8 +132,8 @@ describe("bad input is refused before the API is called", () => {
 
 describe("an API failure is an error, never an empty result", () => {
   const failures: [name: string, respond: Respond, message: RegExp][] = [
-    ["server error", sendJson({ detail: "boom" }, 500), /HTTP 500/],
-    ["database down", sendJson({ detail: "The restaurant database is unavailable" }, 503), /HTTP 503/],
+    ["server error", (response) => response.writeHead(500).end("Internal Server Error"), /HTTP 500/],
+    ["database down", sendJson({ detail: "The restaurant database is unavailable" }, 503), /database is unavailable/],
     ["nothing imported", sendJson({ detail: "Nothing has been imported yet" }, 409), /Nothing has been imported yet/],
     ["rejected token", sendJson({ detail: "Missing or invalid bearer token" }, 401), /API_TOKEN/],
     [
