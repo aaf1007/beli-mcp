@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "source": "synthetic demo",
+  "restaurants": [
+    {
+      "id": "r1",
+      "name": "Juniper Bowl",
+      "city": "Burnaby",
+      "cuisines": ["Japanese", "Ramen"],
+      "personal_score": 8.6,
+      "note": "Try the miso broth again."
+    },
+    {
+      "id": "r2",
+      "name": "Maple Counter",
+      "city": "Burnaby",
+      "cuisines": ["Brunch", "Canadian"],
+      "personal_score": null
+    },
+    {
+      "id": "r3",
+      "name": "Cedar Table",
+      "city": "Vancouver",
+      "cuisines": ["Seafood", "West Coast"],
+      "personal_score": 9.1
+    }
+  ],
+  "visits": [
+    { "id": "v1", "restaurant_id": "r1", "visited_on": "2026-12-04", "is_public": false },
+    { "id": "v2", "restaurant_id": "r3", "visited_on": "2026-12-10", "is_public": false },
+    { "id": "v3", "restaurant_id": "r1", "visited_on": "2026-12-18", "is_public": false }
+  ],
+  "bookmarks": [
+    { "restaurant_id": "r1", "saved_on": "2026-12-01" },
+    { "restaurant_id": "r2", "saved_on": "2026-12-12" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "restaurants": {
+      "command": "node",
+      "args": ["--env-file=.env", "apps/mcp/src/index.ts"]
+    }
+  }
+}

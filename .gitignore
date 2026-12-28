@@ -1,0 +1,11 @@
+.env
+.DS_Store
+node_modules/
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Personal snapshots never belong in Git. Only the synthetic demo and the schema are tracked.
+/data/*
+!/data/demo.json
+!/data/snapshot.schema.json

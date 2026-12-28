@@ -1,0 +1,23 @@
+{
+  "name": "restaurant-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read-only MCP tools over a private restaurant history",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "tsc && node --test \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
