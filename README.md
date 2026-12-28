@@ -12,7 +12,7 @@ This project is not affiliated with Beli and does not connect to it.
 
 ## Set up the demo
 
-You need Docker with Compose and Node.js 24 or newer. The commands are for macOS, Linux or WSL. The `sed` command creates `.env` with two random secrets.
+You need Docker with Compose (Engine 25 or newer) and Node.js 24 or newer. The commands are for macOS, Linux or WSL. The `sed` command creates `.env` with two random secrets.
 
 ```sh
 git clone https://github.com/aaf1007/beli-mcp.git
@@ -72,7 +72,7 @@ npx @modelcontextprotocol/inspector --cli --config .mcp.json --server restaurant
 3. Run it again without `--dry-run` to import.
 4. Set `DATASET=personal` in `.env`, then run `docker compose up --detach --wait`.
 
-A snapshot describes your complete history, and importing a newer one updates the records with matching IDs. Records missing from the file are kept unless you add `--replace`. If anything in the file is invalid, the command names each bad field and changes nothing.
+A snapshot describes your complete history, and importing a newer one updates the records with matching IDs. Records missing from the file are kept unless you add `--replace`. Use `--dry-run --replace` first to see what it would remove. If anything in the file is invalid, the command names each bad field and changes nothing.
 
 The demo and personal datasets never mix. If you select `personal` before importing into it, the tools say so instead of showing demo data.
 
@@ -125,3 +125,4 @@ The acceptance suite starts its own containers on a free port with an empty data
 - `docker compose down` stops everything and keeps your records. Adding `--volumes` deletes them.
 - The database keeps the password it was created with. If you recreate `.env`, keep the old `POSTGRES_PASSWORD`, or start over with `docker compose down --volumes`.
 - If port 8000 is taken, change `API_PORT` in `.env` and run `docker compose up --detach --wait`.
+- Restart your MCP client after changing `API_PORT` or `API_TOKEN`. It reads `.env` only when it starts.
